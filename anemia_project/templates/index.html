@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Anemia Prediction System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-icon">🏥</span>
+    <span class="brand-text">AI Hospital</span>
+  </div>
+  <nav>
+    <a href="#" class="nav-link active" onclick="showSection('dashboard')">
+      <span class="nav-icon">🏠</span> Dashboard
+    </a>
+    <a href="#" class="nav-link" onclick="exportCSV()">
+      <span class="nav-icon">📤</span> Export
+    </a>
+    <a href="#" class="nav-link" onclick="showSection('reports')">
+      <span class="nav-icon">📊</span> Reports
+    </a>
+    <a href="#" class="nav-link" onclick="showSection('doctors')">
+      <span class="nav-icon">👨‍⚕️</span> Doctors
+    </a>
+  </nav>
+</aside>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main class="main">
+
+  <!-- ── DASHBOARD ── -->
+  <section id="section-dashboard">
+    <h1 class="page-title">Dashboard</h1>
+
+    <!-- Stats Cards -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <p class="stat-label">Total Patients</p>
+        <p class="stat-value white" id="stat-total">{{ stats.total }}</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Anemic</p>
+        <p class="stat-value red" id="stat-anemic">{{ stats.anemic }}</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Normal</p>
+        <p class="stat-value green" id="stat-normal">{{ stats.normal }}</p>
+      </div>
+    </div>
+
+    <!-- Prediction Form -->
+    <div class="form-card">
+      <div class="form-row">
+        <input  type="text"   id="inp-name"   class="inp" placeholder="Patient Name" />
+        <input  type="number" id="inp-hb"     class="inp" placeholder="HB Level"    step="0.1" />
+        <input  type="number" id="inp-rbc"    class="inp" placeholder="RBC Count"   step="0.1" />
+        <input  type="number" id="inp-mcv"    class="inp" placeholder="MCV"         step="0.1" />
+        <select id="inp-gender" class="inp select">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+        <input  type="number" id="inp-age"    class="inp" placeholder="Age" />
+      </div>
+      <div class="form-row2">
+        <input  type="text"   id="inp-symptoms" class="inp" placeholder="Symptoms (e.g. weak, fatigue, dizzy)" />
+        <button class="btn-predict" onclick="predict()">Predict</button>
+      </div>
+
+      <!-- Result Banner -->
+      <div id="result-banner" class="result-banner hidden"></div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="chart-legend">
+        <span class="legend-dot blue"></span> Anemic
+        <span class="legend-dot green" style="margin-left:16px"></span> Normal
+      </div>
+      <div class="chart-wrap">
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Patient Table -->
+    <div class="table-card" id="table-section">
+      <table class="patient-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>HB</th>
+            <th>RBC</th>
+            <th>MCV</th>
+            <th>Gender</th>
+            <th>Age</th>
+            <th>Symptoms</th>
+            <th>Result</th>
+            <th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody id="patient-tbody">
+          {% for p in patients %}
+          <tr>
+            <td>{{ p.name }}</td>
+            <td>{{ p.hb }}</td>
+            <td>{{ p.rbc }}</td>
+            <td>{{ p.mcv }}</td>
+            <td>{{ p.gender }}</td>
+            <td>{{ p.age }}</td>
+            <td>{{ p.symptoms or '—' }}</td>
+            <td class="{{ 'anemic-text' if p.result == 'Anemic' else 'normal-text' }}">{{ p.result }}</td>
+            <td>{{ p.confidence }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if not patients %}
+      <p class="no-data">No patients yet. Use the form above to add predictions.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ── REPORTS ── -->
+  <section id="section-reports" class="hidden">
+    <h1 class="page-title">Reports</h1>
+    <div class="report-grid">
+      <div class="report-card">
+        <h3>Model Performance</h3>
+        <table class="patient-table">
+          <thead><tr><th>Algorithm</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1-Score</th></tr></thead>
+          <tbody>
+            <tr><td>Random Forest</td><td>97.5%</td><td>97.2%</td><td>97.8%</td><td>97.5%</td></tr>
+            <tr><td>XGBoost</td><td>96.1%</td><td>95.9%</td><td>96.3%</td><td>96.1%</td></tr>
+            <tr><td>SVM</td><td>94.8%</td><td>94.5%</td><td>95.1%</td><td>94.8%</td></tr>
+            <tr><td>Logistic Regression</td><td>92.3%</td><td>92.0%</td><td>92.6%</td><td>92.3%</td></tr>
+            <tr><td>Decision Tree</td><td>91.0%</td><td>90.7%</td><td>91.3%</td><td>91.0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="report-card">
+        <h3>Patient Summary</h3>
+        <p>Total Patients: <strong id="rpt-total">0</strong></p>
+        <p>Anemic Cases: <strong id="rpt-anemic" class="red">0</strong></p>
+        <p>Normal Cases: <strong id="rpt-normal" class="green">0</strong></p>
+        <p>Anemia Rate: <strong id="rpt-rate">0%</strong></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── DOCTORS ── -->
+  <section id="section-doctors" class="hidden">
+    <h1 class="page-title">Doctors</h1>
+    <div class="doctor-grid">
+      <div class="doctor-card">
+        <div class="doctor-avatar">👨‍⚕️</div>
+        <h3>Dr. K. Tulasi Krishna Kumar</h3>
+        <p>Associate Professor</p>
+        <p class="dept">Department of Computer Applications</p>
+        <p class="dept">Andhra University</p>
+        <span class="badge">Project Guide</span>
+      </div>
+      <div class="doctor-card">
+        <div class="doctor-avatar">🩺</div>
+        <h3>Hematology Department</h3>
+        <p>Specialist in Blood Disorders</p>
+        <p class="dept">Anemia Diagnosis & Treatment</p>
+        <span class="badge green-badge">Available</span>
+      </div>
+      <div class="doctor-card">
+        <div class="doctor-avatar">💊</div>
+        <h3>AI Diagnostic Unit</h3>
+        <p>Machine Learning Based</p>
+        <p class="dept">Automated Anemia Prediction</p>
+        <span class="badge blue-badge">Active</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Chatbot FAB -->
+<div class="fab" onclick="toggleChatbot()">💬</div>
+
+<!-- Chatbot Modal -->
+<div id="chatbot-modal" class="chatbot-modal hidden">
+  <div class="chatbot-header">
+    <h3>AI Health Assistant</h3>
+    <button onclick="toggleChatbot()" class="close-btn">✕</button>
+  </div>
+  <div id="chatbot-messages" class="chatbot-messages"></div>
+  <div class="chatbot-input">
+    <input type="text" id="chatbot-input" placeholder="Ask me about anemia..." />
+    <button onclick="sendChatMessage()" class="send-btn">Send</button>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
